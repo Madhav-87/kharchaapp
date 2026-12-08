@@ -41,8 +41,8 @@ class IssueListCreateView(APIView):
             page_size = int(request.query_params.get("page_size", "20"))
         except (TypeError, ValueError) as exc:
             raise ValidationError({"page": "Page and page_size must be positive integers."}) from exc
-        if page < 1 or page_size < 1:
-            raise ValidationError({"page": "Page and page_size must be positive integers."})
+        if page < 1 or page > 10000 or page_size < 1:
+            raise ValidationError({"page": "Page must be between 1 and 10000 and page_size must be positive."})
         page_size = min(100, page_size)
         queryset = services.list_issues(request.user)
         total = queryset.count()
@@ -106,7 +106,7 @@ class ExportDownloadView(APIView):
 
     def get(self, request, token):
         try:
-            payload = signing.loads(token, salt=EXPORT_TOKEN_SALT)
+            payload = signing.loads(token, salt=EXPORT_TOKEN_SALT, max_age=7 * 24 * 60 * 60)
         except signing.BadSignature as exc:
             raise NotFound("Export link is invalid or expired.") from exc
         if not isinstance(payload, dict):

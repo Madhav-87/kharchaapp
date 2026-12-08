@@ -5,6 +5,7 @@ from django.db import IntegrityError, transaction
 from apps.accounts.models import UserSettings
 from apps.budgets.models import CategoryBudget, MonthlyBudget
 from apps.budgets.selectors import expense_totals, normalize_month
+from apps.notifications.currency import format_paise_as_rupees
 from apps.notifications.models import Notification
 
 
@@ -90,13 +91,13 @@ def _evaluate_one(
         crossed.append((
             "threshold", Notification.Type.BUDGET_THRESHOLD, Notification.Severity.WARNING,
             f"{title_prefix} at {threshold}%",
-            f"You have spent {spent:,} paise of your {limit:,} paise budget for {month:%B %Y}.",
+            f"You have spent {format_paise_as_rupees(spent)} of your {format_paise_as_rupees(limit)} budget for {month:%B %Y}.",
         ))
     if spent >= limit:
         crossed.append((
             "exceeded", Notification.Type.BUDGET_EXCEEDED, Notification.Severity.ERROR,
             f"{title_prefix} reached",
-            f"You have spent {spent:,} paise against your {limit:,} paise budget for {month:%B %Y}.",
+            f"You have spent {format_paise_as_rupees(spent)} against your {format_paise_as_rupees(limit)} budget for {month:%B %Y}.",
         ))
     created = []
     for suffix, kind, severity, title, body in crossed:

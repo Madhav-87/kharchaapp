@@ -24,9 +24,20 @@ def api_exception_handler(exc, context):
     elif isinstance(exc, exceptions.Throttled):
         code, detail, fields = "RATE_LIMITED", "Too many requests. Try again later.", {}
     else:
-        code = str(getattr(exc, "default_code", "request_failed")).upper()
-        value = response.data.get("detail") if isinstance(response.data, dict) else None
-        detail = str(value) if value else "The request could not be completed."
+        expose_detail = getattr(exc, "expose_detail", False)
+        code = (
+            str(getattr(exc, "default_code", "request_failed")).upper()
+            if expose_detail
+            else "REQUEST_FAILED"
+        )
+        # Exception details may contain internal data (for example provider
+        # responses or tokens). Only expose messages from exception types that
+        # explicitly opt in to a stable, public message.
+        detail = (
+            str(exc.detail)
+            if expose_detail
+            else "The request could not be completed."
+        )
         fields = {}
 
     response.data = {

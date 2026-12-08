@@ -58,7 +58,7 @@ def get_dashboard(user, *, days=7):
 
     today_row = daily_by_day.get(today)
     month_totals = DailySpend.objects.filter(
-        user=user, day__gte=current_month, day__lte=today
+        user=user, day__gte=current_month, day__lt=shift_month(current_month, 1)
     ).aggregate(total=Sum("total_paise"), count=Sum("txn_count"))
     categories = get_category_breakdown(user, current_month)
     category_budgets = get_category_budget_usage(user, current_month)

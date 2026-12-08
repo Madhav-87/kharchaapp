@@ -9,7 +9,12 @@ are versioned under `/api/v1/`; the health check is available at
 From this directory, create and activate a virtual environment, install
 `requirements.txt`, then copy `.env.example` to `.env` and set a private Django
 secret and your MySQL credentials. The default database name is
-`student_finance`, matching the supplied MySQL schema.
+`student_finance`. The authoritative MySQL schema referenced by this project is
+not present in this checkout; recover and review it before creating application
+tables or starting database-backed features. See
+[`docs/mysql-compatibility.md`](docs/mysql-compatibility.md) for the blocked
+schema status and verification inventory. Do not infer or apply a replacement
+schema from Django models.
 
 ```powershell
 python -m venv .venv
@@ -36,10 +41,18 @@ validation. Configure `CSRF_TRUSTED_ORIGINS`, an HTTPS
 before enabling production traffic. Production settings fail fast when these
 required integration values are missing.
 
-The app modules provide URL includes and now map the supplied schema through
-unmanaged Django models. Apply `student_finance_schema_mysql.sql` to create the
-tables, triggers, seed data, and reporting views. Do not use Django migrations
-to create or alter those schema-owned objects. See
+Production DRF throttling uses Redis-backed Django cache shared across web
+workers. It uses `REDIS_CACHE_URL` when set, otherwise `REDIS_URL` (or
+`CELERY_BROKER_URL`). Keep Redis private to the application network and use TLS
+and authentication when the Redis provider supports them.
+
+The app modules map schema-owned tables and views through unmanaged Django
+models. No `student_finance_schema_mysql.sql` is included in this checkout, so
+there is currently no reproducible database bootstrap procedure. Do not use
+Django migrations or an inferred schema to create or alter those objects. Once
+the authoritative SQL is recovered, version it with a release identifier and
+checksum, apply it only to a disposable verification database first, and record
+the matching schema version. See
 [`docs/mysql-compatibility.md`](docs/mysql-compatibility.md) for the field and
 MySQL compatibility decisions.
 

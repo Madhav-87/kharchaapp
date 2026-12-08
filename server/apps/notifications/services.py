@@ -4,6 +4,7 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from apps.accounts.models import UserSettings
+from apps.notifications.currency import format_paise_as_rupees
 from apps.notifications.models import Notification, UserDevice
 
 
@@ -82,7 +83,7 @@ def record_payment_status_notification(payment):
             Notification.Type.PAYMENT_SUCCESS,
             Notification.Severity.SUCCESS,
             "Payment completed",
-            f"Your payment of {payment.amount_paise:,} paise to {payment.payee_name} was verified.",
+            f"Your payment of {format_paise_as_rupees(payment.amount_paise)} to {payment.payee_name} was verified.",
         ),
         "failed": (
             Notification.Type.PAYMENT_FAILED,
@@ -128,7 +129,7 @@ def record_budget_updated(user, *, period_month, limit_paise, category_budget=No
         notification_type=Notification.Type.BUDGET_UPDATED,
         severity=Notification.Severity.INFO,
         title=f"{scope} budget updated",
-        body=f"Your {scope.lower()} budget for {period_month:%B %Y} is {limit_paise:,} paise.",
+        body=f"Your {scope.lower()} budget for {period_month:%B %Y} is {format_paise_as_rupees(limit_paise)}.",
         deep_link="/budgets",
         data={
             "period_month": period_month.isoformat(),

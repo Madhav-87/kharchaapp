@@ -7,7 +7,7 @@ from apps.support.models import DataRequest, IssueReport
 
 class IssueReportCreateSerializer(serializers.Serializer):
     subject = serializers.CharField(max_length=160, trim_whitespace=True)
-    description = serializers.CharField(required=False, allow_blank=True, allow_null=True)
+    description = serializers.CharField(required=False, allow_blank=True, allow_null=True, max_length=10000)
     expense_public_id = serializers.UUIDField(required=False)
     payment_public_id = serializers.UUIDField(required=False)
 

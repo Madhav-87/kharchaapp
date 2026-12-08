@@ -1,5 +1,7 @@
 """Manual expense write operations."""
 
+from zoneinfo import ZoneInfo
+
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
@@ -10,6 +12,12 @@ from apps.budgets.alerts import evaluate_budget_alerts
 from apps.categories.models import Category
 from apps.expenses.models import Expense
 from apps.payments.models import Payee
+
+IST = ZoneInfo("Asia/Kolkata")
+
+
+def _ist_month(timestamp):
+    return timestamp.astimezone(IST).date().replace(day=1)
 
 
 def _category_for_user(user, public_id):
@@ -42,7 +50,8 @@ def create_manual_expense(user, values):
         source=Expense.Source.MANUAL,
         **data,
     )
-    month = expense.expense_at.date().replace(day=1)
+    expense.refresh_from_db(fields=["expense_at"])
+    month = _ist_month(expense.expense_at)
     evaluate_budget_alerts(user, month, category_ids=[category.pk])
     return expense
 
@@ -51,7 +60,7 @@ def create_manual_expense(user, values):
 def update_manual_expense(user, expense, values):
     if expense.source != Expense.Source.MANUAL or expense.payment_id is not None:
         raise PermissionDenied("Payment-linked expenses cannot be edited manually.")
-    old_month = expense.expense_at.date().replace(day=1)
+    old_month = _ist_month(expense.expense_at)
     old_category_id = expense.category_id
     data = dict(values)
     if "category_public_id" in data:
@@ -62,7 +71,7 @@ def update_manual_expense(user, expense, values):
         setattr(expense, field, value)
     if data:
         expense.save(update_fields=tuple(data))
-    new_month = expense.expense_at.date().replace(day=1)
+    new_month = _ist_month(expense.expense_at)
     for month, category_id in {(old_month, old_category_id), (new_month, expense.category_id)}:
         evaluate_budget_alerts(user, month, category_ids=[category_id])
     return expense
@@ -82,5 +91,5 @@ def delete_manual_expense(user, expense):
         metadata={"source": expense.source},
     )
     evaluate_budget_alerts(
-        user, expense.expense_at.date().replace(day=1), category_ids=[expense.category_id]
+        user, _ist_month(expense.expense_at), category_ids=[expense.category_id]
     )

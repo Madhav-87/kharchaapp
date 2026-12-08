@@ -18,12 +18,14 @@ class IdempotencyConflict(APIException):
     status_code = 409
     default_detail = "This idempotency key was already used for a different payment request."
     default_code = "IDEMPOTENCY_CONFLICT"
+    expose_detail = True
 
 
 class PaymentStateConflict(APIException):
     status_code = 409
     default_detail = "The payment is already in a state that cannot accept this update."
     default_code = "PAYMENT_STATE_CONFLICT"
+    expose_detail = True
 
 
 def _find_category(user, public_id):

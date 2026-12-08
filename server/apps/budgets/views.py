@@ -2,12 +2,12 @@
 
 from datetime import date
 
-from django.utils import timezone
 from rest_framework import serializers, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.permissions import IsActiveAccount
+from apps.analytics.selectors import ist_today
 from apps.budgets import selectors, services
 from apps.budgets.serializers import (
     CategoryBudgetCreateSerializer,
@@ -26,7 +26,7 @@ def _month_from_request(request, *, required=False):
     if value is None:
         if required:
             raise serializers.ValidationError({"period_month": "This query parameter is required."})
-        today = timezone.localdate()
+        today = ist_today()
         return date(today.year, today.month, 1)
     field = serializers.DateField()
     try:

@@ -6,9 +6,18 @@ from apps.categories.models import Category, UserCategory
 
 
 def list_categories(user, *, include_hidden=True):
-    categories = list(
+    records = list(
         Category.objects.filter(Q(user__isnull=True) | Q(user=user), archived_at__isnull=True)
+        .order_by("id")
     )
+    categories = []
+    seen_default_slugs = set()
+    for category in records:
+        if category.user_id is None and category.is_default:
+            if category.slug in seen_default_slugs:
+                continue
+            seen_default_slugs.add(category.slug)
+        categories.append(category)
     preferences = {
         preference.category_id: preference
         for preference in UserCategory.objects.filter(user=user, category__in=categories)

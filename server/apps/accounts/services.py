@@ -29,6 +29,17 @@ from apps.payments.models import UpiApp
 _DUMMY_PASSWORD_HASH = make_password(secrets.token_urlsafe(24))
 
 
+def _send_password_reset_email(email: str, reset_url: str, expiry_minutes: int) -> None:
+    send_mail(
+        "Reset your Student Finance password",
+        f"Use this one-time link to reset your password: {reset_url}\n"
+        f"The link expires in {expiry_minutes} minutes.",
+        settings.DEFAULT_FROM_EMAIL,
+        [email],
+        fail_silently=False,
+    )
+
+
 def _sha256(value: str) -> str:
     return hashlib.sha256(value.encode("utf-8")).hexdigest()
 
@@ -347,13 +358,11 @@ def request_password_reset(email: str) -> None:
         expires_at=now + timedelta(minutes=settings.PASSWORD_RESET_TTL_MINUTES),
     )
     reset_url = f"{settings.FRONTEND_PASSWORD_RESET_URL}?token={raw_token}"
-    send_mail(
-        "Reset your Student Finance password",
-        f"Use this one-time link to reset your password: {reset_url}\n"
-        f"The link expires in {settings.PASSWORD_RESET_TTL_MINUTES} minutes.",
-        settings.DEFAULT_FROM_EMAIL,
-        [user.email],
-        fail_silently=False,
+    transaction.on_commit(
+        lambda: _send_password_reset_email(
+            user.email, reset_url, settings.PASSWORD_RESET_TTL_MINUTES
+        ),
+        robust=True,
     )
     record_audit(user, "password_reset_requested", entity_type="user", entity_id=user.pk)
 
@@ -397,7 +406,7 @@ def verify_google_id_token(raw_token: str) -> dict | None:
         from google.auth.transport.requests import Request
         from google.oauth2 import id_token
 
-        claims = id_token.verify_oauth2_token(raw_token, Request(), client_id)
+        claims = id_token.verify_oauth2_token(raw_token, Request(timeout=5), client_id)
     except Exception:
         return None
     if not claims.get("sub") or not claims.get("email") or not claims.get("email_verified"):

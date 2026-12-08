@@ -11,6 +11,7 @@ class CallbackIntegrationUnavailable(APIException):
     status_code = 503
     default_detail = "Verified UPI callbacks are not configured."
     default_code = "CALLBACK_UNAVAILABLE"
+    expose_detail = True
 
 
 def verify_callback_signature(raw_body, signature):

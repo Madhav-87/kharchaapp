@@ -24,8 +24,8 @@ class RegisterSerializer(PasswordRulesMixin, serializers.Serializer):
     phone = serializers.CharField(
         max_length=13, required=False, allow_blank=True, validators=[validate_indian_phone]
     )
-    password = serializers.CharField(write_only=True, trim_whitespace=False, min_length=10)
-    confirm_password = serializers.CharField(write_only=True, trim_whitespace=False)
+    password = serializers.CharField(write_only=True, trim_whitespace=False, min_length=10, max_length=256)
+    confirm_password = serializers.CharField(write_only=True, trim_whitespace=False, max_length=256)
     college_name = serializers.CharField(max_length=160, required=False, allow_blank=True)
     monthly_budget_paise = serializers.IntegerField(required=False, min_value=1)
 
@@ -59,17 +59,17 @@ class RegisterSerializer(PasswordRulesMixin, serializers.Serializer):
 
 class LoginSerializer(serializers.Serializer):
     identifier = serializers.CharField(max_length=255)
-    password = serializers.CharField(write_only=True, trim_whitespace=False)
+    password = serializers.CharField(write_only=True, trim_whitespace=False, max_length=256)
     device_label = serializers.CharField(max_length=120, required=False, allow_blank=True)
 
 
 class GoogleLoginSerializer(serializers.Serializer):
-    id_token = serializers.CharField(write_only=True, trim_whitespace=False)
+    id_token = serializers.CharField(write_only=True, trim_whitespace=False, max_length=8192)
     device_label = serializers.CharField(max_length=120, required=False, allow_blank=True)
 
 
 class RefreshTokenSerializer(serializers.Serializer):
-    refresh_token = serializers.CharField(write_only=True, trim_whitespace=False)
+    refresh_token = serializers.CharField(write_only=True, trim_whitespace=False, max_length=128)
 
 
 class ForgotPasswordSerializer(serializers.Serializer):
@@ -80,9 +80,9 @@ class ForgotPasswordSerializer(serializers.Serializer):
 
 
 class ResetPasswordSerializer(PasswordRulesMixin, serializers.Serializer):
-    token = serializers.CharField(write_only=True, trim_whitespace=False)
-    password = serializers.CharField(write_only=True, trim_whitespace=False, min_length=10)
-    confirm_password = serializers.CharField(write_only=True, trim_whitespace=False)
+    token = serializers.CharField(write_only=True, trim_whitespace=False, max_length=128)
+    password = serializers.CharField(write_only=True, trim_whitespace=False, min_length=10, max_length=256)
+    confirm_password = serializers.CharField(write_only=True, trim_whitespace=False, max_length=256)
 
     def validate(self, attrs):
         if attrs["password"] != attrs["confirm_password"]:
@@ -91,9 +91,9 @@ class ResetPasswordSerializer(PasswordRulesMixin, serializers.Serializer):
 
 
 class ChangePasswordSerializer(PasswordRulesMixin, serializers.Serializer):
-    current_password = serializers.CharField(write_only=True, trim_whitespace=False)
-    new_password = serializers.CharField(write_only=True, trim_whitespace=False, min_length=10)
-    confirm_password = serializers.CharField(write_only=True, trim_whitespace=False)
+    current_password = serializers.CharField(write_only=True, trim_whitespace=False, max_length=256)
+    new_password = serializers.CharField(write_only=True, trim_whitespace=False, min_length=10, max_length=256)
+    confirm_password = serializers.CharField(write_only=True, trim_whitespace=False, max_length=256)
 
     def validate_new_password(self, value):
         try:
