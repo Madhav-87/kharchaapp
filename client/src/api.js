@@ -12,6 +12,7 @@ export class ApiError extends Error {
     this.code = code
     this.fields = fields || {}
   }
+  
 }
 
 export function saveSession(data, remember = false) {
