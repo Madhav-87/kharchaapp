@@ -91,7 +91,15 @@ TEMPLATES = [
 WSGI_APPLICATION = "config.wsgi.application"
 ASGI_APPLICATION = "config.asgi.application"
 AUTH_USER_MODEL = "accounts.User"
+DB_SSL_CA = os.getenv("DB_SSL_CA", "").strip()
 
+DB_OPTIONS = {
+    "charset": "utf8mb4",
+    "init_command": "SET time_zone = '+00:00'",
+}
+
+if DB_SSL_CA:
+    DB_OPTIONS["ssl"] = {"ca": DB_SSL_CA}
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.mysql",
@@ -100,7 +108,7 @@ DATABASES = {
         "PASSWORD": os.getenv("DB_PASSWORD", ""),
         "HOST": os.getenv("DB_HOST", "127.0.0.1"),
         "PORT": os.getenv("DB_PORT", "3306"),
-        "OPTIONS": {"charset": "utf8mb4"},
+        "OPTIONS": DB_OPTIONS,
         "CONN_MAX_AGE": int(os.getenv("DB_CONN_MAX_AGE", "60")),
         "CONN_HEALTH_CHECKS": True,
     }
@@ -124,6 +132,8 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
 PRIVATE_EXPORT_ROOT = Path(os.getenv("PRIVATE_EXPORT_ROOT", BASE_DIR / "private_exports")).resolve()
+if PRIVATE_EXPORT_ROOT == MEDIA_ROOT.resolve() or MEDIA_ROOT.resolve() in PRIVATE_EXPORT_ROOT.parents:
+    raise ImproperlyConfigured("PRIVATE_EXPORT_ROOT must not be inside MEDIA_ROOT.")
 DEFAULT_AUTO_FIELD = "common.db_fields.UnsignedBigAutoField"
 
 CORS_ALLOWED_ORIGINS = env_list(
@@ -134,6 +144,21 @@ CORS_ALLOWED_ORIGINS = env_list(
 CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS")
 CORS_ALLOW_CREDENTIALS = env_bool("CORS_ALLOW_CREDENTIALS", True)
 CORS_ALLOW_HEADERS = (*default_headers, "idempotency-key")
+
+# DRF throttles use Django's cache. In production this must be shared between
+# web workers so rate limits cannot be bypassed by landing on another process.
+if not DEBUG:
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.redis.RedisCache",
+            "LOCATION": os.getenv("REDIS_CACHE_URL") or os.getenv("REDIS_URL") or os.getenv(
+                "CELERY_BROKER_URL", "redis://localhost:6379/0"
+            ),
+            "TIMEOUT": 300,
+        }
+    }
+else:
+    CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
 
 REST_FRAMEWORK = {
     "EXCEPTION_HANDLER": "common.exceptions.api_exception_handler",
@@ -187,6 +212,7 @@ EMAIL_HOST = os.getenv("EMAIL_HOST", "localhost")
 EMAIL_PORT = int(os.getenv("EMAIL_PORT", "25"))
 EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
+EMAIL_TIMEOUT = int(os.getenv("EMAIL_TIMEOUT", "10"))
 EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", not DEBUG)
 EMAIL_USE_SSL = env_bool("EMAIL_USE_SSL", False)
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "Student Finance <no-reply@example.com>")
@@ -261,6 +287,14 @@ CELERY_BROKER_URL = os.getenv("REDIS_URL") or os.getenv(
 if not DEBUG and not (os.getenv("REDIS_URL") or os.getenv("CELERY_BROKER_URL")):
     raise ImproperlyConfigured("Set a production Redis/Celery broker URL.")
 CELERY_RESULT_BACKEND = os.getenv("CELERY_RESULT_BACKEND", CELERY_BROKER_URL)
+CELERY_TASK_IGNORE_RESULT = True
+CELERY_TASK_PUBLISH_RETRY = False
+CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = False
+CELERY_BROKER_TRANSPORT_OPTIONS = {
+    "socket_connect_timeout": 2,
+    "socket_timeout": 2,
+    "retry_on_timeout": False,
+}
 CELERY_ACCEPT_CONTENT = ["json"]
 CELERY_TASK_SERIALIZER = "json"
 CELERY_RESULT_SERIALIZER = "json"
