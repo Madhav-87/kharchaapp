@@ -1,8 +1,10 @@
 """Payment initiation, status, callback, and reconciliation-facing APIs."""
 
+import logging
+
 from django.core.paginator import EmptyPage, Paginator
 from rest_framework import serializers, status
-from rest_framework.exceptions import NotFound, ValidationError
+from rest_framework.exceptions import APIException, NotFound, ValidationError
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -18,6 +20,8 @@ from apps.payments.serializers import (
     VerifiedPaymentCallbackSerializer,
     UpiAppSerializer,
 )
+
+logger = logging.getLogger(__name__)
 
 
 def _success(data, message=""):
@@ -65,11 +69,18 @@ class PaymentInitiateView(APIView):
     permission_classes = [IsActiveAccount]
 
     def post(self, request):
+        logger.info("UPI payment initiation request received")
         serializer = PaymentInitiateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        result = services.initiate_payment(
-            request.user, serializer.validated_data, request.headers.get("Idempotency-Key", "")
-        )
+        try:
+            result = services.initiate_payment(
+                request.user, serializer.validated_data, request.headers.get("Idempotency-Key", "")
+            )
+        except APIException:
+            raise
+        except Exception:
+            logger.exception("Unexpected error while initiating UPI payment")
+            raise
         payment_data = PaymentSerializer(result["payment"], context={"include_events": True}).data
         return Response(_success({
             "payment": payment_data,
