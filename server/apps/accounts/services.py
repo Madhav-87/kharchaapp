@@ -2,6 +2,7 @@
 
 import hashlib
 import hmac
+import logging
 import secrets
 from datetime import timedelta
 
@@ -26,11 +27,18 @@ from apps.accounts.models import (
 from apps.categories.models import Category, UserCategory
 from apps.payments.models import UpiApp
 
+logger = logging.getLogger(__name__)
 _DUMMY_PASSWORD_HASH = make_password(secrets.token_urlsafe(24))
 
 
 def _send_password_reset_email(email: str, reset_url: str, expiry_minutes: int) -> None:
-    send_mail(
+    logger.info(
+        "Attempting password reset email via %s at %s:%s",
+        settings.EMAIL_BACKEND,
+        settings.EMAIL_HOST,
+        settings.EMAIL_PORT,
+    )
+    sent_count = send_mail(
         "Reset your Student Finance password",
         f"Use this one-time link to reset your password: {reset_url}\n"
         f"The link expires in {expiry_minutes} minutes.",
@@ -38,6 +46,13 @@ def _send_password_reset_email(email: str, reset_url: str, expiry_minutes: int) 
         [email],
         fail_silently=False,
     )
+    if sent_count != 1:
+        logger.error(
+            "Password reset email backend did not send a message (sent_count=%s)",
+            sent_count,
+        )
+        return
+    logger.info("Password reset email accepted by the configured email backend")
 
 
 def _sha256(value: str) -> str:
