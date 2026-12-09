@@ -363,7 +363,9 @@ def record_audit(
 def request_password_reset(email: str) -> None:
     user = User.objects.filter(email__iexact=email, status=User.Status.ACTIVE).first()
     if user is None:
+        logger.info("No active account matched password reset request; no email scheduled")
         return
+    logger.info("Scheduling password reset email after transaction commit")
     now = timezone.now()
     PasswordResetToken.objects.filter(user=user, used_at__isnull=True).update(used_at=now)
     raw_token = secrets.token_urlsafe(32)

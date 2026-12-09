@@ -227,6 +227,7 @@ class ForgotPasswordView(APIView):
     throttle_scope = "auth_forgot_password"
 
     def post(self, request):
+        logger.info("Password reset request received")
         serializer = ForgotPasswordSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         services.request_password_reset(serializer.validated_data["email"])
